@@ -26,9 +26,10 @@
 
 static int t_basename(void)
 {
-	const char root[] = "/", root3[] = "///";
+	const char empty[] = "", root[] = "/", root3[] = "///";
 	const char dirx[] = "foo/bar//", dir[] = "foo/bar";
 	const char barx[] = "bar//", bar[] = "bar";
+	assert(HX_basename(empty) == empty);
 	assert(HX_basename(root) == root);
 	assert(HX_basename(root3) == &root3[2]);
 	assert(HX_basename(dirx) == &dirx[4]);

@@ -168,7 +168,7 @@ RMV     MinVer  FirstA  Name
 3.0     3.0     1.10.0  HXformat_init
 2.9     2.9     2.9     HX_basename_exact
 2.9     2.2     2.2     HX_split4
-2.9     1.10.0  1.10.0  HX_basename
+5.7     1.10.0  1.10.0  HX_basename
 2.8     2.8     2.8     HXPROC_NULL_STDERR
 2.8     2.8     2.8     HXPROC_NULL_STDIN
 2.8     2.8     2.8     HXPROC_NULL_STDOUT

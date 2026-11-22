@@ -82,7 +82,7 @@ EXPORT_SYMBOL char *HX_basename(const char *s)
 		 * directory. Since we have the opportunity, rather than
 		 * returning "////", just give the cleaned-up "/".
 		 */
-		return const_cast1(char *, s + oz - 1);
+		return const_cast1(char *, oz != 0 ? s + oz - 1 : s);
 	const char *p = HX_strbchr(s, &s[z-1], '/');
 	if (p != NULL)
 		return const_cast1(char *, p + 1);
