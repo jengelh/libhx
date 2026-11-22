@@ -71,18 +71,20 @@ static const char HX_hexenc[] = "0123456789ABCDEF";
 
 EXPORT_SYMBOL char *HX_basename(const char *s)
 {
-	const char *p;
-	/* ignore trailing slashes */
-	for (p = s + strlen(s) - 1; p >= s && *p == '/'; --p)
-		;
-	if (p < s)
+	size_t oz = strlen(s), z;
+	for (z = oz; z > 0; --z)
+		if (s[z-1] != '/')
+			break;
+	/* z is now the "adjusted" length of the string */
+	if (z == 0)
 		/*
 		 * String contained only slashes - this must be the root
 		 * directory. Since we have the opportunity, rather than
 		 * returning "////", just give the cleaned-up "/".
 		 */
-		return const_cast1(char *, s + strlen(s) - 1);
-	if ((p = HX_strbchr(s, p, '/')) != NULL)
+		return const_cast1(char *, s + oz - 1);
+	const char *p = HX_strbchr(s, &s[z-1], '/');
+	if (p != NULL)
 		return const_cast1(char *, p + 1);
 	return const_cast1(char *, s);
 }
