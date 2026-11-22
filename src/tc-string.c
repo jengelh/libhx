@@ -24,6 +24,20 @@
 #include <libHX/string.h>
 #include "internal.h"
 
+static int t_basename(void)
+{
+	const char root[] = "/", root3[] = "///";
+	const char dirx[] = "foo/bar//", dir[] = "foo/bar";
+	const char barx[] = "bar//", bar[] = "bar";
+	assert(HX_basename(root) == root);
+	assert(HX_basename(root3) == &root3[2]);
+	assert(HX_basename(dirx) == &dirx[4]);
+	assert(HX_basename(dir) == &dir[4]);
+	assert(HX_basename(barx) == barx);
+	assert(HX_basename(bar) == bar);
+	return EXIT_SUCCESS;
+}
+
 static int t_mc(void)
 {
 	hxmc_t *s, *old_s;
@@ -530,6 +544,7 @@ static int runner(int argc, char **argv)
 	ret = t_strcpy();
 	if (ret != EXIT_SUCCESS)
 		return EXIT_FAILURE;
+	t_basename();
 	t_strbchr();
 	t_strncat();
 	t_strdup();
