@@ -64,6 +64,21 @@ static void t_path(void)
 	}
 }
 
+static int t_strbchr(void)
+{
+	const char s[] = "ffaaffoo";
+	assert(HX_strbchr(s, &s[0], 'f') == &s[0]);
+	assert(HX_strbchr(s, &s[1], 'f') == &s[1]);
+	assert(HX_strbchr(s, &s[2], 'f') == &s[1]);
+	assert(HX_strbchr(s, &s[3], 'f') == &s[1]);
+	assert(HX_strbchr(s, &s[4], 'f') == &s[4]);
+	assert(HX_strbchr(s, &s[5], 'f') == &s[5]);
+	assert(HX_strbchr(s, &s[6], 'f') == &s[5]);
+	assert(HX_strbchr(s, &s[7], 'f') == &s[5]);
+	assert(HX_strbchr(s, &s[8], 'f') == &s[5]);
+	return EXIT_SUCCESS;
+}
+
 static int t_strcpy(void)
 {
 	hxmc_t *vp = NULL;
@@ -515,6 +530,7 @@ static int runner(int argc, char **argv)
 	ret = t_strcpy();
 	if (ret != EXIT_SUCCESS)
 		return EXIT_FAILURE;
+	t_strbchr();
 	t_strncat();
 	t_strdup();
 	t_strsep();
