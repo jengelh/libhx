@@ -115,12 +115,13 @@ Options and configuration files
 * `Shell-style config file parser <shconfig.rst>`_
 
 
-Systems-related components
-==========================
+Operating system related components
+===================================
 
+* `Socket functions <socket_functions.rst>`_
 * `Time functions <time_functions.rst>`_
 * `Random numbers <random_number.rst>`_
-* `Process functions <process_functions.rst>`_
+* `Process functions <process_management.rst>`_
 
 
 Miscellaneous
@@ -129,6 +130,8 @@ Miscellaneous
 * `Type-checking casts <typechecking_casts.rst>`_
 * `Helper headers <helper_headers.rst>`_ for other software
 * `Macros <macros.rst>`_
+* `Scope guard <scope.rst>`_ (for C++)
+* `unique_tie <tie.rst>`_ (for C++)
 * `Misc functions <misc_functions.rst>`_ that did not fit in any other category
 
 
