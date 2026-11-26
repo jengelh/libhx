@@ -123,13 +123,13 @@ enum {
  * %HXOPT_AND:		AND *ptr by argument
  * %HXOPT_XOR:		XOR *ptr by argument
  */
-	HXOPT_OPTIONAL = 1 << 6,
-	HXOPT_INC      = 1 << 7,
-	HXOPT_DEC      = 1 << 8,
-	HXOPT_NOT      = 1 << 9,
-	HXOPT_OR       = 1 << 10,
-	HXOPT_AND      = 1 << 11,
-	HXOPT_XOR      = 1 << 12,
+	HXOPT_OPTIONAL = 0x40, // 64
+	HXOPT_INC      = 0x80,
+	HXOPT_DEC      = 0x100,
+	HXOPT_NOT      = 0x200,
+	HXOPT_OR       = 0x400,
+	HXOPT_AND      = 0x800,
+	HXOPT_XOR      = 0x1000,
 };
 
 /**
