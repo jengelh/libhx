@@ -286,6 +286,9 @@ lookup_long_pfx(const struct HXoption *table, const char *key)
 			return &HXopt_ambig_prefix;
 		cand = table;
 	}
+	if (cand != NULL && cand->type & HXOPT_NOABBR &&
+	    strcmp(cand->ln, key) != 0)
+		return NULL;
 	return cand;
 }
 
@@ -519,9 +522,13 @@ static int HX_getopt_error(int err, const char *key, unsigned int flags)
 static int HX_getopt_twolong(const char *key, const char *value,
     struct HX_getopt_vars *par)
 {
-	par->cbi.current = lookup_long_pfx(par->cbi.table, key + 2);
-	if (par->cbi.current == &HXopt_ambig_prefix)
-		return HX_getopt_error(HXOPT_E_AMBIG_PREFIX, key, par->flags);
+	if (par->flags & HXOPT_NOABBR) {
+		par->cbi.current = lookup_long(par->cbi.table, &key[2]);
+	} else {
+		par->cbi.current = lookup_long_pfx(par->cbi.table, &key[2]);
+		if (par->cbi.current == &HXopt_ambig_prefix)
+			return HX_getopt_error(HXOPT_E_AMBIG_PREFIX, key, par->flags);
+	}
 	if (par->cbi.current == nullptr)
 		return HX_getopt_error(HXOPT_E_LONG_UNKNOWN, key, par->flags);
 

@@ -8,6 +8,7 @@ Characteristics:
   * bundling of argument-free options (``-a -b -c`` -> ``-abc``)
   * squashing of argument-requiring options (``-a foo`` -> ``-afoo``)
 * GNU long options with space or equals sign (``--foo bar``, ``--foo=bar``)
+* Long options may be abbreviated if the abbreviation is unique.
 * proper recognition of the lone dash (often used to indicate stdin/stdout)
 * recognition of the double dash as option list terminator
 * offers POSIX strictness where the option list terminates at the first
@@ -224,8 +225,8 @@ specified, but may be implemented on behalf of the user via a callback.
 Flags
 =====
 
-Flags can be combined into the type parameter by OR-ing them. It is valid to
-not specify any flags at all, but most flags collide with one another.
+Flags can be combined into the `type` parameter by OR-ing them. It is valid to
+not specify any flags at all, and most flags collide with one another.
 
 ``HXOPT_INC``
 	Perform an increment on the memory location specified by the
@@ -266,6 +267,12 @@ a time, but they can be used with any integral type (``HXTYPE_UINT``,
 	an option take precedence over an option with an optional argument.
 	``-f -`` of course denotes an option with an argument, as ``-`` is
 	often used to indicate standard input/output.
+
+``HXOPT_NOABBR``
+	This flag sets the option to not participate in abbreviation matching,
+	even if the abbreviation would be unique. (For example, if ``--bar`` is
+	the only long option in the table, then ``--b`` can be used on the
+	command line. HXOPT_NOABBR turns this off.)
 
 
 Special entries
@@ -354,6 +361,9 @@ The ``flags`` argument control the general behavior of ``HX_getopt``:
 	include the original argv[0]. dup_argv will also include a NULL
 	sentinel (not counted in nargs). You can move ``dup_argv`` out of the
 	result struct and free it yourself with ``HX_zvecfree`.
+
+``HXOPT_NOABBR``
+	Disable abbreviations entirely for this call.
 
 The return value of HX_getopt6 can be one of the following:
 

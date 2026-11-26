@@ -122,6 +122,7 @@ enum {
  * %HXOPT_OR:		OR *ptr by argument
  * %HXOPT_AND:		AND *ptr by argument
  * %HXOPT_XOR:		XOR *ptr by argument
+ * %HXOPT_NOABBR:	Do not allow use of abbreviations for this long option
  */
 	HXOPT_OPTIONAL = 0x40, // 64
 	HXOPT_INC      = 0x80,
@@ -130,6 +131,7 @@ enum {
 	HXOPT_OR       = 0x400,
 	HXOPT_AND      = 0x800,
 	HXOPT_XOR      = 0x1000,
+	HXOPT_NOABBR   = 0x2000,
 };
 
 /**
@@ -159,6 +161,11 @@ enum {
 	HXOPT_ITER_ARGS   = 0x400U,
 	HXOPT_ITER_OA     = HXOPT_ITER_OPTS | HXOPT_ITER_ARGS,
 	HXOPT_DUP_ARGS    = 0x800U,
+	/*
+	 * Defined above already. Useable both for HXoption::flags as well as
+	 * a flag to the HX_getopt call.
+	 */
+	//HXOPT_NOABBR    = 0x2000,
 };
 
 /**
