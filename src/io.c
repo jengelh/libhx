@@ -251,6 +251,20 @@ EXPORT_SYMBOL int HX_copy_file(const char *src, const char *dest,
 	return 1;
 }
 
+/* Build "dir/name" in a newly-allocated buffer */
+static char *path_join(const char *dir, const char *name)
+{
+	size_t dlen = strlen(dir), nlen = strlen(name);
+	char *s = malloc(dlen + nlen + 2);
+
+	if (s == NULL)
+		return NULL;
+	memcpy(s, dir, dlen);
+	s[dlen] = '/';
+	memcpy(&s[dlen+1], name, nlen + 1);
+	return s;
+}
+
 EXPORT_SYMBOL int HX_copy_dir(const char *src, const char *dest,
     unsigned int opts, ...)
 {
@@ -270,15 +284,25 @@ EXPORT_SYMBOL int HX_copy_dir(const char *src, const char *dest,
 	}
 
 	while ((fn = HXdir_read(dt)) != NULL) {
-		char fsrc[MAXFNLEN], fdest[MAXFNLEN];
+		char *fsrc, *fdest;
 		struct stat sb;
 
 		if (strcmp(fn, ".") == 0 || strcmp(fn, "..") == 0)
 			continue;
-		snprintf(fsrc,  MAXFNLEN, "%s/%s", src,  fn);
-		snprintf(fdest, MAXFNLEN, "%s/%s", dest, fn);
-		if (lstat(fsrc, &sb) < 0)
+		fsrc  = path_join(src, fn);
+		fdest = path_join(dest, fn);
+		if (fsrc == NULL || fdest == NULL) {
+			int saved_errno = errno;
+			free(fsrc);
+			free(fdest);
+			HXdir_close(dt);
+			return -(errno = saved_errno);
+		}
+		if (lstat(fsrc, &sb) < 0) {
+			free(fsrc);
+			free(fdest);
 			continue;
+		}
 		sb.st_mode &= 0777; /* clear SUID/GUID/Sticky bits */
 
 		if (S_ISREG(sb.st_mode)) {
@@ -287,11 +311,11 @@ EXPORT_SYMBOL int HX_copy_dir(const char *src, const char *dest,
 			HX_mkdir(fdest, S_IRWXUGO);
 			HX_copy_dir(fsrc, fdest, opts, uid, gid);
 		} else if (S_ISLNK(sb.st_mode)) {
-			char pt[MAXFNLEN];
-			memset(pt, '\0', MAXFNLEN);
-			if (readlink(fsrc, pt, MAXFNLEN - 1) < MAXFNLEN - 1)
+			hxmc_t *pt = NULL;
+			if (HX_readlink(&pt, fsrc) >= 0)
 				if (symlink(pt, fdest) < 0)
 					/* ignore */;
+			HXmc_free(pt);
 		} else if (S_ISBLK(sb.st_mode) || S_ISCHR(sb.st_mode)) {
 			if (mknod(fdest, sb.st_mode, sb.st_dev) < 0)
 				/* ignore */;
@@ -305,6 +329,8 @@ EXPORT_SYMBOL int HX_copy_dir(const char *src, const char *dest,
 		if (!S_ISLNK(sb.st_mode))
 			if (chmod(fdest, sb.st_mode) < 0)
 				/* ignore */;
+		free(fsrc);
+		free(fdest);
 	}
 
 	HXdir_close(dt);
