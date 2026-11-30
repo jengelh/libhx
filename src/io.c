@@ -303,7 +303,8 @@ EXPORT_SYMBOL int HX_copy_dir(const char *src, const char *dest,
 			free(fdest);
 			continue;
 		}
-		sb.st_mode &= 0777; /* clear SUID/GUID/Sticky bits */
+		/* clear SUID/SGID/Sticky bits, but keep the file type */
+		sb.st_mode &= S_IFMT | 0777;
 
 		if (S_ISREG(sb.st_mode)) {
 			HX_copy_file(fsrc, fdest, opts, uid, gid);
@@ -320,14 +321,14 @@ EXPORT_SYMBOL int HX_copy_dir(const char *src, const char *dest,
 			if (mknod(fdest, sb.st_mode, sb.st_dev) < 0)
 				/* ignore */;
 		} else if (S_ISFIFO(sb.st_mode)) {
-			if (mkfifo(fdest, sb.st_mode) < 0)
+			if (mkfifo(fdest, sb.st_mode & 0777) < 0)
 				/* ignore */;
 		}
 
 		if (lchown(fdest, uid, gid) < 0)
 			/* ignore */;
 		if (!S_ISLNK(sb.st_mode))
-			if (chmod(fdest, sb.st_mode) < 0)
+			if (chmod(fdest, sb.st_mode & 0777) < 0)
 				/* ignore */;
 		free(fsrc);
 		free(fdest);
