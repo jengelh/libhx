@@ -313,40 +313,41 @@ EXPORT_SYMBOL int HX_copy_dir(const char *src, const char *dest,
 
 EXPORT_SYMBOL int HX_mkdir(const char *idir, unsigned int mode)
 {
-	int i = 0, len = strlen(idir);
-	char buf[MAXFNLEN], dir[MAXFNLEN];
+	size_t i = 0, len = strlen(idir);
+	char *dir = HX_strdup(idir);
+	int v = 0;
 
+	if (dir == NULL)
+		return -errno;
 #if defined(_WIN32)
 	{
 		char *p = dir;
-		HX_strlcpy(dir, idir, sizeof(dir));
 		for (; *p != '\0'; ++p)
 			if (*p == '\\')
 				*p = '/';
 		if (HX_isalpha(dir[0]) && dir[1] == ':')
 			i = 2;
 	}
-#else
-	HX_strlcpy(dir, idir, sizeof(dir));
 #endif
 
 	if (dir[i] == '/')
 		++i;
 	for (; i < len; ++i) {
-		int v;
 		if (dir[i] == '/') {
-			strncpy(buf, dir, i);
-			buf[i] = '\0';
-			if ((v = mkdir_gen(buf, mode)) < 0)
-				return v;
+			/* Temporarily cut the path to create this ancestor */
+			dir[i] = '\0';
+			v = mkdir_gen(dir, mode);
+			dir[i] = '/';
+			if (v < 0)
+				break;
 		} else if (i == len - 1) {
-			strncpy(buf, dir, len);
-			buf[len] = '\0';
-			if ((v = mkdir_gen(buf, mode)) < 0)
-				return v;
+			v = mkdir_gen(dir, mode);
+			if (v < 0)
+				break;
 		}
 	}
-	return 1;
+	free(dir);
+	return v < 0 ? v : 1;
 }
 
 /* Readlink - with a trailing zero (provided by HXmc) */
