@@ -1033,13 +1033,21 @@ EXPORT_SYMBOL struct HXmap *HX_shconfig_map(const char *file)
 EXPORT_SYMBOL int HX_shconfig_pv(const char **path, const char *file,
     const struct HXoption *table, unsigned int flags)
 {
-	char buf[MAXFNLEN];
+	size_t flen = strlen(file);
 	int ret = 0;
 
 	for (; *path != NULL; ++path) {
+		size_t plen = strlen(*path);
+		char *buf = malloc(plen + flen + 2);
 		int v;
-		snprintf(buf, sizeof(buf), "%s/%s", *path, file);
+
+		if (buf == NULL)
+			return -errno;
+		memcpy(buf, *path, plen);
+		buf[plen] = '/';
+		memcpy(&buf[plen+1], file, flen + 1);
 		v = HX_shconfig(buf, table);
+		free(buf);
 		if (v > 0) {
 			++ret;
 			if (flags & SHCONF_ONE)
