@@ -318,7 +318,7 @@ EXPORT_SYMBOL int HX_copy_dir(const char *src, const char *dest,
 					/* ignore */;
 			HXmc_free(pt);
 		} else if (S_ISBLK(sb.st_mode) || S_ISCHR(sb.st_mode)) {
-			if (mknod(fdest, sb.st_mode, sb.st_dev) < 0)
+			if (mknod(fdest, sb.st_mode, sb.st_rdev) < 0)
 				/* ignore */;
 		} else if (S_ISFIFO(sb.st_mode)) {
 			if (mkfifo(fdest, sb.st_mode & 0777) < 0)
