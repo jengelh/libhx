@@ -25,7 +25,7 @@ endif
 
 EXTRA_DIST = internal.h map_int.h libHX.map uxcompat.h analyze.sh
 
-check_PROGRAMS     = tc-compile tc-cast tc-deque tc-dir tc-format tc-io \
+check_PROGRAMS     = tc-compile tc-cast tc-copydir tc-deque tc-dir tc-format tc-io \
                      tc-list tc-list2 tc-map tc-memmem tc-misc tc-netio \
                      tc-option tc-proc tc-rand tc-realpath \
                      tc-shconfig tc-socket tc-strchr2 tc-string tc-strquote \
@@ -34,6 +34,7 @@ TESTS              = tc-format tc-option tc-strchr2 tc-string tc-strquote
 tc_cast_CFLAGS     = ${AM_CFLAGS} -std=gnu99
 tc_cast_LDADD      = libHX.la -lm
 tc_compile_LDADD   = libHX.la
+tc_copydir_LDADD   = libHX.la
 tc_dir_LDADD       = libHX.la
 tc_format_LDADD    = libHX.la
 tc_io_LDADD        = libHX.la

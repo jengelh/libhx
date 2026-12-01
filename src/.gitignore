@@ -1,6 +1,7 @@
 /hxdirstamp
 /t?-cast
 /t?-compile
+/t?-copydir
 /t?-deque
 /t?-dir
 /t?-format
