@@ -359,7 +359,7 @@ static bool sock_get_triplet(int fd, int *domain, int *type, int *proto)
 	if (ret < 0)
 		return false;
 #ifdef SO_PROTOCOL
-	optlen = sizeof(proto);
+	optlen = sizeof(*proto);
 	ret = getsockopt(fd, SOL_SOCKET, SO_PROTOCOL, proto, &optlen);
 	if (ret < 0)
 		return false;
