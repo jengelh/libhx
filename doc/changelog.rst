@@ -1,3 +1,12 @@
+v5.7 (2026-12-03)
+=================
+
+* string: fix wrong result for `HX_basename("")`
+* opt: add new flag HXOPT_NOABBR
+* io: drop fixed-size buffers from HX_mkdir, HX_shconfig_pv
+* io: make HX_copy_dir actually work
+
+
 v5.6 (2026-11-19)
 =================
 

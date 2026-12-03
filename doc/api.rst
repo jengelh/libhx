@@ -303,7 +303,7 @@ RMV     MinVer  FirstA  Name
 1.10.0  1.10.0  1.10.0  HXTYPE_USHORT
 1.10.0  1.10.0  1.10.0  HXTYPE_VAL
 1.10.0  1.10.0  1.10.0  HX_chomp
-5.5     1.10.0  1.10.0  HX_copy_dir
+5.7     1.10.0  1.10.0  HX_copy_dir
 5.5     1.10.0  1.10.0  HX_copy_file
 1.10.0  1.10.0  1.10.0  HX_dirname
 1.10.0  1.10.0  1.10.0  HX_dlclose
