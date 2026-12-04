@@ -137,6 +137,23 @@ EXPORT_SYMBOL enum HXproc_su_status HXproc_switch_user(const char *user, const c
 #endif
 
 /**
+ * @src:	fds that are to become the child's fd 0, 1, 2 (or -1 to inherit)
+ * @close:	fds that the child is to close after the dup2 steps
+ *
+ * Description of the child's fd setup, carried out by the child after
+ * p_postfork.
+ *
+ * HXproc_fd_lift guarantees that no fd in @src or @close is in the range
+ * 0..2, so the dup2 steps cannot clobber each other and the close steps
+ * cannot undo any dup2.
+ */
+struct HXproc_fdplan {
+	int src[3];
+	int close[7];
+	unsigned int nclose;
+};
+
+/**
  * HXproc_fd_lift - move an fd out of the stdio range
  *
  * If the parent runs with any of fd 0..2 closed, pipe() or open() can hand
@@ -218,6 +235,82 @@ static void HXproc_close_pipes(int (*p)[2])
 			}
 }
 
+static void HXproc_fdplan_init(struct HXproc_fdplan *pl,
+    const struct HXproc *proc, int (*pipes)[2], int nullfd)
+{
+	unsigned int x, y;
+
+	pl->src[0] = (proc->p_flags & HXPROC_STDIN) ? pipes[0][0] :
+	             (proc->p_flags & HXPROC_NULL_STDIN) ? nullfd : -1;
+	pl->src[1] = (proc->p_flags & HXPROC_STDOUT) ? pipes[1][1] :
+	             (proc->p_flags & HXPROC_NULL_STDOUT) ? nullfd : -1;
+	pl->src[2] = (proc->p_flags & HXPROC_STDERR) ? pipes[2][1] :
+	             (proc->p_flags & HXPROC_NULL_STDERR) ? nullfd : -1;
+	/*
+	 * Everything is O_CLOEXEC already (where supported), but close
+	 * explicitly anyway so that platforms without O_CLOEXEC do not leak
+	 * the parent's pipe ends into the child.
+	 */
+	pl->nclose = 0;
+	for (x = 0; x < 3; ++x)
+		for (y = 0; y < 2; ++y)
+			if (pipes[x][y] >= 0)
+				pl->close[pl->nclose++] = pipes[x][y];
+	if (nullfd >= 0)
+		pl->close[pl->nclose++] = nullfd;
+}
+
+/**
+ * HXproc_fdplan_apply - carry out the fd plan in the current process
+ *
+ * For use in a fork()ed child only.
+ */
+static void HXproc_fdplan_apply(const struct HXproc_fdplan *pl)
+{
+	unsigned int i;
+
+	for (i = 0; i < 3; ++i)
+		if (pl->src[i] >= 0 && pl->src[i] != static_cast(int, i))
+			dup2(pl->src[i], i);
+	for (i = 0; i < pl->nclose; ++i)
+		if (pl->close[i] > STDERR_FILENO)
+			close(pl->close[i]);
+}
+
+static int HXproc_fork(const char *prog, const char *const *argv,
+    struct HXproc *proc, struct HXproc_fdplan *pl, pid_t *pid)
+{
+	*pid = fork();
+	if (*pid < 0)
+		return -errno;
+	if (*pid > 0)
+		return 0;
+
+	/*
+	 * Expose the to-be-installed fds before postfork, as someone could
+	 * have used proc.p_data = &proc; already. Any changes the callback
+	 * makes to them are honored.
+	 */
+	proc->p_stdin  = pl->src[0];
+	proc->p_stdout = pl->src[1];
+	proc->p_stderr = pl->src[2];
+	if (proc->p_ops != NULL && proc->p_ops->p_postfork != NULL)
+		proc->p_ops->p_postfork(proc->p_data);
+	pl->src[0] = proc->p_stdin;
+	pl->src[1] = proc->p_stdout;
+	pl->src[2] = proc->p_stderr;
+	HXproc_fdplan_apply(pl);
+
+	if (proc->p_flags & HXPROC_EXECV)
+		execv(prog, const_cast2(char * const *, argv));
+	else
+		execvp(prog, const_cast2(char * const *, argv));
+	if (proc->p_flags & HXPROC_VERBOSE)
+		fprintf(stderr, "%s: %s: %s\n", "HXproc_run_async",
+		        prog, strerror(errno));
+	_exit(-1);
+}
+
 /**
  * HXproc_run_async -
  * @argv:	program and arguments
@@ -228,7 +321,10 @@ static void HXproc_close_pipes(int (*p)[2])
 EXPORT_SYMBOL int
 HXproc_run_async(const char *const *argv, struct HXproc *proc)
 {
-	int pipes[3][2], nullfd = -1, ret, saved_errno;
+	int pipes[3][2], nullfd = -1, ret;
+	struct HXproc_fdplan plan;
+	const char *prog;
+	pid_t pid = -1;
 
 	if (argv == NULL || *argv == NULL)
 		return -EFAULT;
@@ -252,82 +348,30 @@ HXproc_run_async(const char *const *argv, struct HXproc *proc)
 	}
 	proc->p_stdin = proc->p_stdout = proc->p_stderr = -1;
 	if ((ret = HXproc_build_pipes(proc, pipes)) <= 0) {
-		saved_errno = errno;
 		HXproc_close_pipes(pipes);
 		if (nullfd >= 0)
 			close(nullfd);
-		errno = saved_errno;
+		errno = -ret;
 		return ret;
 	}
 
+	HXproc_fdplan_init(&plan, proc, pipes, nullfd);
+	prog = *argv;
+	if (proc->p_flags & HXPROC_A0)
+		++argv;
 	if (proc->p_ops != NULL && proc->p_ops->p_prefork != NULL)
 		proc->p_ops->p_prefork(proc->p_data);
-	if ((proc->p_pid = fork()) < 0) {
-		saved_errno = errno;
+	ret = HXproc_fork(prog, argv, proc, &plan, &pid);
+	if (ret < 0) {
 		if (proc->p_ops != NULL && proc->p_ops->p_complete != NULL)
 			proc->p_ops->p_complete(proc->p_data);
 		HXproc_close_pipes(pipes);
 		if (nullfd >= 0)
 			close(nullfd);
-		return -(errno = saved_errno);
-	} else if (proc->p_pid == 0) {
-		const char *prog = *argv;
-
-		/*
-		 * Put file descriptors in place... and do so before postfork,
-		 * as someone could have used proc.p_data = &proc; already.
-		 *
-		 * Take a dup of the pipe ends, so that close_pipes does not
-		 * accidentally close them.
-		 */
-		if (proc->p_flags & HXPROC_STDIN)
-			proc->p_stdin = dup(pipes[0][0]);
-		else if (proc->p_flags & HXPROC_NULL_STDIN)
-			proc->p_stdin = dup(nullfd);
-		if (proc->p_flags & HXPROC_STDOUT)
-			proc->p_stdout = dup(pipes[1][1]);
-		else if (proc->p_flags & HXPROC_NULL_STDOUT)
-			proc->p_stdout = dup(nullfd);
-		if (proc->p_flags & HXPROC_STDERR)
-			proc->p_stderr = dup(pipes[2][1]);
-		else if (proc->p_flags & HXPROC_NULL_STDERR)
-			proc->p_stderr = dup(nullfd);
-		if (proc->p_ops != NULL && proc->p_ops->p_postfork != NULL)
-			proc->p_ops->p_postfork(proc->p_data);
-
-		/*
-		 * The rest of housekeeping. Now move the pipe ends onto
-		 * their final fds.
-		 */
-		HXproc_close_pipes(pipes);
-		if ((proc->p_flags & (HXPROC_STDIN | HXPROC_NULL_STDIN)) &&
-		    proc->p_stdin >= 0 && proc->p_stdin != STDIN_FILENO) {
-			dup2(proc->p_stdin, STDIN_FILENO);
-			close(proc->p_stdin);
-		}
-		if ((proc->p_flags & (HXPROC_STDOUT | HXPROC_NULL_STDOUT)) &&
-		    proc->p_stdout >= 0 && proc->p_stdout != STDOUT_FILENO) {
-			dup2(proc->p_stdout, STDOUT_FILENO);
-			close(proc->p_stdout);
-		}
-		if ((proc->p_flags & (HXPROC_STDERR | HXPROC_NULL_STDERR)) &&
-		    proc->p_stderr >= 0 && proc->p_stderr != STDERR_FILENO) {
-			dup2(proc->p_stderr, STDERR_FILENO);
-			close(proc->p_stderr);
-		}
-		if (nullfd >= 0)
-			close(nullfd);
-		if (proc->p_flags & HXPROC_A0)
-			++argv;
-		if (proc->p_flags & HXPROC_EXECV)
-			execv(prog, const_cast2(char * const *, argv));
-		else
-			execvp(prog, const_cast2(char * const *, argv));
-		if (proc->p_flags & HXPROC_VERBOSE)
-			fprintf(stderr, "%s: %s: %s\n", __func__,
-			        prog, strerror(errno));
-		_exit(-1);
+		errno = -ret;
+		return ret;
 	}
+	proc->p_pid = pid;
 
 	if (proc->p_flags & HXPROC_STDIN) {
 		close(pipes[0][0]);
