@@ -62,7 +62,7 @@ AC_SUBST([pkgconfigdir])
 CHECK_GCC_FVISIBILITY
 CHECK_LD_SYMVERS
 LIBS_system="$LIBS"
-AC_CHECK_HEADERS([dlfcn.h strings.h sys/resource.h sys/un.h])
+AC_CHECK_HEADERS([dlfcn.h spawn.h strings.h sys/resource.h sys/un.h])
 AM_CONDITIONAL([HAVE_DLFCN_H], [test "$ac_cv_header_dlfcn_h" = "yes"])
 AC_SEARCH_LIBS([dlopen], [dl], [libdl_LIBS="$LIBS"; LIBS="$LIBS_system"])
 AC_SUBST([libdl_LIBS])
@@ -121,7 +121,7 @@ AC_CHECK_MEMBERS(
 	#include <sys/time.h>
 	#include <time.h>
 	])
-AC_CHECK_FUNCS([copy_file_range fork execv execvp pipe pipe2 posix_fadvise])
+AC_CHECK_FUNCS([copy_file_range fork execv execvp pipe pipe2 posix_fadvise posix_spawn])
 AC_CHECK_FUNCS([getegid geteuid getpid getppid])
 AC_CHECK_FUNCS([initgroups setgid])
 
