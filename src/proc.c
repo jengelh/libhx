@@ -138,37 +138,35 @@ EXPORT_SYMBOL enum HXproc_su_status HXproc_switch_user(const char *user, const c
 
 /**
  * HXproc_build_pipes -
- * @fd_request:	user array to tell us which pipe sets to create
+ * @proc:	control block whose flags say which pipe sets to create
  * @p:		result array
  *
  * Create some pipes.
  * Explicitly initialize the @p array with -1 so that we can call close()
  * on all of them without any side effects.
  */
-static __inline__ int
-HXproc_build_pipes(const struct HXproc *proc, int (*p)[2])
+static int HXproc_build_pipes(const struct HXproc *proc, int (*p)[2])
 {
+	static const unsigned int want[] =
+		{HXPROC_STDIN, HXPROC_STDOUT, HXPROC_STDERR};
 	unsigned int x, y;
 
 	for (x = 0; x < 3; ++x)
 		for (y = 0; y < 2; ++y)
 			p[x][y] = -1;
-
+	for (x = 0; x < 3; ++x) {
+		if (!(proc->p_flags & want[x]))
+			continue;
 #ifdef HAVE_PIPE2
-	if ((proc->p_flags & HXPROC_STDIN) && pipe2(p[0], O_CLOEXEC) < 0)
-		return -errno;
-	if ((proc->p_flags & HXPROC_STDOUT) && pipe2(p[1], O_CLOEXEC) < 0)
-		return -errno;
-	if ((proc->p_flags & HXPROC_STDERR) && pipe2(p[2], O_CLOEXEC) < 0)
-		return -errno;
+		if (pipe2(p[x], O_CLOEXEC) < 0)
+			return -errno;
 #else
-	if ((proc->p_flags & HXPROC_STDIN) && pipe(p[0]) < 0)
-		return -errno;
-	if ((proc->p_flags & HXPROC_STDOUT) && pipe(p[1]) < 0)
-		return -errno;
-	if ((proc->p_flags & HXPROC_STDERR) && pipe(p[2]) < 0)
-		return -errno;
+		if (pipe(p[x]) < 0)
+			return -errno;
+		fcntl(p[x][0], F_SETFD, FD_CLOEXEC);
+		fcntl(p[x][1], F_SETFD, FD_CLOEXEC);
 #endif
+	}
 	return 1;
 }
 
@@ -177,24 +175,18 @@ HXproc_build_pipes(const struct HXproc *proc, int (*p)[2])
  * @p:	pipe fds to close
  *
  * In @p, there might be some fds that are -1 (due to the p[x][y] = -1 in
- * HXproc_build_pipes()). That is ok, as closing -1 does not do anything.
+ * HXproc_build_pipes()). Those are skipped.
  */
 static void HXproc_close_pipes(int (*p)[2])
 {
-#define xc(fd) do { close(fd); (fd) = -1; } while (false)
-	if (p[0][0] >= 0)
-		xc(p[0][0]);
-	if (p[0][1] >= 0)
-		xc(p[0][1]);
-	if (p[1][0] >= 0)
-		xc(p[1][0]);
-	if (p[1][1] >= 0)
-		xc(p[1][1]);
-	if (p[2][0] >= 0)
-		xc(p[2][0]);
-	if (p[2][1] >= 0)
-		xc(p[2][1]);
-#undef xc
+	unsigned int x, y;
+
+	for (x = 0; x < 3; ++x)
+		for (y = 0; y < 2; ++y)
+			if (p[x][y] >= 0) {
+				close(p[x][y]);
+				p[x][y] = -1;
+			}
 }
 
 /**
