@@ -137,6 +137,30 @@ EXPORT_SYMBOL enum HXproc_su_status HXproc_switch_user(const char *user, const c
 #endif
 
 /**
+ * HXproc_fd_lift - move an fd out of the stdio range
+ *
+ * If the parent runs with any of fd 0..2 closed, pipe() or open() can hand
+ * out those numbers. Relocate such fds to >= 3 (with close-on-exec).
+ */
+static int HXproc_fd_lift(int *fd)
+{
+	if (*fd < 0 || *fd > STDERR_FILENO)
+		return 0;
+#ifdef F_DUPFD_CLOEXEC
+	int nfd = fcntl(*fd, F_DUPFD_CLOEXEC, STDERR_FILENO + 1);
+#else
+	int nfd = fcntl(*fd, F_DUPFD, STDERR_FILENO + 1);
+	if (nfd >= 0)
+		fcntl(nfd, F_SETFD, FD_CLOEXEC);
+#endif
+	if (nfd < 0)
+		return -errno;
+	close(*fd);
+	*fd = nfd;
+	return 0;
+}
+
+/**
  * HXproc_build_pipes -
  * @proc:	control block whose flags say which pipe sets to create
  * @p:		result array
@@ -166,6 +190,11 @@ static int HXproc_build_pipes(const struct HXproc *proc, int (*p)[2])
 		fcntl(p[x][0], F_SETFD, FD_CLOEXEC);
 		fcntl(p[x][1], F_SETFD, FD_CLOEXEC);
 #endif
+		for (y = 0; y < 2; ++y) {
+			int ret = HXproc_fd_lift(&p[x][y]);
+			if (ret < 0)
+				return ret;
+		}
 	}
 	return 1;
 }
@@ -216,6 +245,10 @@ HXproc_run_async(const char *const *argv, struct HXproc *proc)
 	    HXPROC_NULL_STDERR)) {
 		if ((nullfd = open(NULL_DEVICE, O_RDWR | O_CLOEXEC)) < 0)
 			return -errno;
+		if ((ret = HXproc_fd_lift(&nullfd)) < 0) {
+			close(nullfd);
+			return ret;
+		}
 	}
 	proc->p_stdin = proc->p_stdout = proc->p_stderr = -1;
 	if ((ret = HXproc_build_pipes(proc, pipes)) <= 0) {
