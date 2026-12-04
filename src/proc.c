@@ -41,7 +41,7 @@ static int HXproc_switch_gid(const struct passwd *pw, gid_t gr_gid)
 	bool do_setgid = getgid() != gr_gid || getegid() != gr_gid;
 	if (do_setgid && setgid(gr_gid) != 0) {
 		if (errno == 0)
-			errno = -EINVAL;
+			errno = EINVAL;
 		return HXPROC_SETGID_FAILED;
 	}
 	if (pw == NULL)
@@ -102,7 +102,7 @@ EXPORT_SYMBOL enum HXproc_su_status HXproc_switch_user(const char *user, const c
 	bool do_setuid = pw != NULL && (getuid() != pw->pw_uid || geteuid() != pw->pw_uid);
 	if (do_setuid && setuid(pw->pw_uid) != 0) {
 		if (errno == 0)
-			errno = -EINVAL;
+			errno = EINVAL;
 		return HXPROC_SETUID_FAILED;
 	}
 	return do_setuid ? HXPROC_SU_SUCCESS : ret;
