@@ -32,9 +32,6 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <unistd.h>
-#ifndef O_CLOEXEC
-#	define O_CLOEXEC 0
-#endif
 
 static int HXproc_switch_gid(const struct passwd *pw, gid_t gr_gid)
 {
@@ -123,6 +120,9 @@ EXPORT_SYMBOL enum HXproc_su_status HXproc_switch_user(const char *user, const c
     defined(HAVE_EXECV) && defined(HAVE_EXECVP)
 #include <sys/wait.h>
 #include <fcntl.h>
+#ifndef O_CLOEXEC
+#	define O_CLOEXEC 0
+#endif
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
