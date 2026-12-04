@@ -219,12 +219,12 @@ unprivileged user. This utilizes ``setuid``, and possibly ``setgid`` plus
 ``initgroups``.
 
 ``user`` can either be a username or a numeric UID in string form, the latter
-of which will be parsed with strtoul in automatic base. If ``user`` is ``NULL``
+of which will be parsed with strtoul in base 10. If ``user`` is ``NULL``
 or the empty string, no change of process user identity occurs.
 
 ``group`` can likewise be a name or GID. When ``group`` is ``NULL``, the
 process group(s) will change to the the user's group(s) — both primary and
-secondary — provided a user was specified (see above). When ``gruop`` is the
+secondary — provided a user was specified (see above). When ``group`` is the
 empty string, no change of process group identity occurs.
 
 The return value is an enum indicating failure with values <0, and success with
