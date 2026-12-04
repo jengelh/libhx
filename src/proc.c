@@ -67,6 +67,7 @@ static int HXproc_switch_group(const struct passwd *pw, const char *group)
 {
 	char *end;
 	unsigned long gid = strtoul(group, &end, 10);
+	errno = 0;
 	const struct group *gr = *end == '\0' ? getgrgid(gid) : getgrnam(group);
 	if (gr == NULL) {
 		if (errno == 0)
@@ -82,6 +83,7 @@ EXPORT_SYMBOL enum HXproc_su_status HXproc_switch_user(const char *user, const c
 	if (user != NULL && *user != '\0') {
 		char *end;
 		unsigned long uid = strtoul(user, &end, 10);
+		errno = 0;
 		pw = *end == '\0' ? getpwuid(uid) : getpwnam(user);
 		if (pw == NULL) {
 			if (errno == 0)
