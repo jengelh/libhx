@@ -127,6 +127,13 @@ EXPORT_SYMBOL enum HXproc_su_status HXproc_switch_user(const char *user, const c
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
+#if defined(HAVE_POSIX_SPAWN) && defined(HAVE_SPAWN_H)
+#	include <spawn.h>
+#	define USE_POSIX_SPAWN 1
+#	if !HAVE_DECL_ENVIRON
+		extern char **environ;
+#	endif
+#endif
 #include <libHX/defs.h>
 #include "internal.h"
 
@@ -140,8 +147,9 @@ EXPORT_SYMBOL enum HXproc_su_status HXproc_switch_user(const char *user, const c
  * @src:	fds that are to become the child's fd 0, 1, 2 (or -1 to inherit)
  * @close:	fds that the child is to close after the dup2 steps
  *
- * Description of the child's fd setup, carried out by the child after
- * p_postfork.
+ * Description of the child's fd setup, shared between the posix_spawn path
+ * (where it is translated into posix_spawn_file_actions) and the fork path
+ * (where it is carried out by hand after p_postfork).
  *
  * HXproc_fd_lift guarantees that no fd in @src or @close is in the range
  * 0..2, so the dup2 steps cannot clobber each other and the close steps
@@ -263,7 +271,7 @@ static void HXproc_fdplan_init(struct HXproc_fdplan *pl,
 /**
  * HXproc_fdplan_apply - carry out the fd plan in the current process
  *
- * For use in a fork()ed child only.
+ * For use in a fork()ed child only. Mirrors HXproc_fdplan_actions.
  */
 static void HXproc_fdplan_apply(const struct HXproc_fdplan *pl)
 {
@@ -276,6 +284,61 @@ static void HXproc_fdplan_apply(const struct HXproc_fdplan *pl)
 		if (pl->close[i] > STDERR_FILENO)
 			close(pl->close[i]);
 }
+
+#ifdef USE_POSIX_SPAWN
+/**
+ * HXproc_fdplan_actions - translate the fd plan into spawn file actions
+ *
+ * Returns 0 on success (@fa then needs destroying by the caller),
+ * or a negative errno value.
+ */
+static int HXproc_fdplan_actions(const struct HXproc_fdplan *pl,
+    posix_spawn_file_actions_t *fa)
+{
+	unsigned int i;
+	int ret = posix_spawn_file_actions_init(fa);
+
+	if (ret != 0)
+		return -ret;
+	for (i = 0; i < 3; ++i) {
+		if (pl->src[i] < 0)
+			continue;
+		ret = posix_spawn_file_actions_adddup2(fa, pl->src[i], i);
+		if (ret != 0)
+			goto out;
+	}
+	for (i = 0; i < pl->nclose; ++i) {
+		ret = posix_spawn_file_actions_addclose(fa, pl->close[i]);
+		if (ret != 0)
+			goto out;
+	}
+	return 0;
+ out:
+	posix_spawn_file_actions_destroy(fa);
+	return -ret;
+}
+
+static int HXproc_spawn(const char *prog, const char *const *argv,
+    const struct HXproc *proc, const struct HXproc_fdplan *pl, pid_t *pid)
+{
+	posix_spawn_file_actions_t fa;
+	int ret = HXproc_fdplan_actions(pl, &fa);
+
+	if (ret < 0)
+		return ret;
+	if (proc->p_flags & HXPROC_EXECV)
+		ret = posix_spawn(pid, prog, &fa, NULL,
+		      const_cast2(char * const *, argv), environ);
+	else
+		ret = posix_spawnp(pid, prog, &fa, NULL,
+		      const_cast2(char * const *, argv), environ);
+	posix_spawn_file_actions_destroy(&fa);
+	if (ret != 0 && (proc->p_flags & HXPROC_VERBOSE))
+		fprintf(stderr, "%s: %s: %s\n", "HXproc_run_async",
+		        prog, strerror(ret));
+	return -ret;
+}
+#endif
 
 static int HXproc_fork(const char *prog, const char *const *argv,
     struct HXproc *proc, struct HXproc_fdplan *pl, pid_t *pid)
@@ -316,7 +379,8 @@ static int HXproc_fork(const char *prog, const char *const *argv,
  * @argv:	program and arguments
  * @proc:	control block with flags, also used to return info like fds
  *
- * Sets up pipes and runs the specified program.
+ * Sets up pipes and runs the specified program. Without a p_postfork
+ * callback, posix_spawn is used (where available), else fork+exec.
  */
 EXPORT_SYMBOL int
 HXproc_run_async(const char *const *argv, struct HXproc *proc)
@@ -361,7 +425,12 @@ HXproc_run_async(const char *const *argv, struct HXproc *proc)
 		++argv;
 	if (proc->p_ops != NULL && proc->p_ops->p_prefork != NULL)
 		proc->p_ops->p_prefork(proc->p_data);
-	ret = HXproc_fork(prog, argv, proc, &plan, &pid);
+#ifdef USE_POSIX_SPAWN
+	if (proc->p_ops == NULL || proc->p_ops->p_postfork == NULL)
+		ret = HXproc_spawn(prog, argv, proc, &plan, &pid);
+	else
+#endif
+		ret = HXproc_fork(prog, argv, proc, &plan, &pid);
 	if (ret < 0) {
 		if (proc->p_ops != NULL && proc->p_ops->p_complete != NULL)
 			proc->p_ops->p_complete(proc->p_data);

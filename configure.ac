@@ -124,6 +124,10 @@ AC_CHECK_MEMBERS(
 AC_CHECK_FUNCS([copy_file_range fork execv execvp pipe pipe2 posix_fadvise posix_spawn])
 AC_CHECK_FUNCS([getegid geteuid getpid getppid])
 AC_CHECK_FUNCS([initgroups setgid])
+AC_CHECK_DECLS([environ], [], [], [
+	#define _GNU_SOURCE 1
+	#include <unistd.h>
+])
 
 AC_SUBST([regular_CPPFLAGS])
 AC_SUBST([regular_CFLAGS])
