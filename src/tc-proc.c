@@ -3,11 +3,13 @@
 #	define _GNU_SOURCE 1 /* cygwin:fdopen */
 #endif
 #ifdef __cplusplus
+#	include <cassert>
 #	include <cerrno>
 #	include <cstdio>
 #	include <cstdlib>
 #	include <cstring>
 #else
+#	include <assert.h>
 #	include <errno.h>
 #	include <stdio.h>
 #	include <stdlib.h>
@@ -17,6 +19,11 @@
 #include <libHX/init.h>
 #include <libHX/proc.h>
 #include <libHX/string.h>
+#define my_assert(x) \
+	if (!(x)) { \
+		fprintf(stderr, "Assertion failed: %s\n", #x); \
+		return EXIT_FAILURE; \
+	} \
 
 static const char *const t_args1[] = {"ls", "ls", "-dl", ".", NULL};
 static const char *const t_args2[] = {"ls", "ls", "-l", NULL};
@@ -57,11 +64,12 @@ int main(void)
 		return EXIT_FAILURE;
 	printf("top fd: %d\n", HXproc_top_fd());
 
-	/* let it fail - test verbosity */
-	HXproc_run_sync(t_args1 + 2, HXPROC_VERBOSE);
-	HXproc_run_sync(t_args1 + 3, HXPROC_VERBOSE);
-
-	HXproc_run_sync(t_args1 + 1, 0);
+	my_assert(HXproc_run_sync(&t_args1[2], HXPROC_VERBOSE) != 0);
+	my_assert(HXproc_run_sync(&t_args1[1], HXPROC_VERBOSE) == 0);
+	my_assert(HXproc_run_sync(&t_args1[0], HXPROC_VERBOSE) != 0);
+	my_assert(HXproc_run_sync(&t_args1[0], HXPROC_VERBOSE | HXPROC_A0) == 0);
+	my_assert(HXproc_run_sync(&t_args1[3], HXPROC_VERBOSE) != 0);
+	my_assert(HXproc_run_sync(&t_args1[1], 0) == 0);
 
 	t_async1();
 	HXproc_run_sync(t_args3, HXPROC_NULL_STDIN);
