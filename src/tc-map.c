@@ -42,7 +42,7 @@ static __inline__ void tmap_ipop(void)
 		--tmap_indent;
 }
 
-static void tmap_printf(const char *fmt, ...)
+static void __attribute__((format(printf, 1, 2))) tmap_printf(const char *fmt, ...)
 {
 	unsigned int i;
 	va_list args;
