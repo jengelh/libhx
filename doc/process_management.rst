@@ -116,13 +116,13 @@ Possible values for the ``p_flags`` member are:
 	returned an error.
 
 ``HXPROC_A0``
-	``argv[0]`` refers to program file, while ``argv[1]`` to the program
-	invocation name, with ``argv[2]`` being the first argument, etc.
-	Without this flag, ``argv[0]`` will be both the program file and
-	program invocation name, and arguments begin at ``argv[1]``.
+	Instructs HXproc_run to take the program executable name from argv[0],
+	and actual arguments (including the invocation name) from argv[1]
+	onwards. Without HXPROC_A0, argv[0] specifies both the executable name
+	as well as the invocation name.
 
 ``HXPROC_EXECV``
-	Normally, ``execvp`` will be used which scans ``$PATH for the program.
+	Normally, ``execvp`` will be used which scans ``$PATH`` for the program.
 	Use this flag to use ``execv`` instead, which will not do such thing.
 
 Callbacks
