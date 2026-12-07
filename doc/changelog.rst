@@ -1,3 +1,9 @@
+v5.8 (2026-12-07)
+=================
+
+* `HXproc_run_async` etc. now internally use `posix_spawn` when possible
+
+
 v5.7 (2026-12-03)
 =================
 
