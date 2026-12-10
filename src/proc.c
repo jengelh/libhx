@@ -131,7 +131,12 @@ EXPORT_SYMBOL enum HXproc_su_status HXproc_switch_user(const char *user, const c
 #	include <spawn.h>
 #	define USE_POSIX_SPAWN 1
 #	if !HAVE_DECL_ENVIRON
-		extern char **environ;
+#		ifdef __APPLE__
+#			include <crt_externs.h>
+#			define environ (*_NSGetEnviron())
+#		else
+			extern char **environ;
+#		endif
 #	endif
 #endif
 #include <libHX/defs.h>
